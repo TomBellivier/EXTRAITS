@@ -8,8 +8,9 @@ From a photograph of an insect seen from above, EXTRAITS
 1. places **42 keypoints** (head, eyes, thorax, abdomen, antennae, wings, hind legs)
    with an ensemble of YOLO-pose models, and derives **27 measurements** (total length,
    head width, wing length, femur, tibia...);
-2. finds the **scale**: a scale bar (detected, then read by OCR) or a ruler (graduation
-   spacing by Fourier analysis), to give the measurements in millimetres;
+2. finds the **scale**: a scale bar (found by analysing image rows and columns, its
+   label read by OCR) or a ruler (graduation spacing by Fourier analysis), to give the
+   measurements in millimetres, without any trained model;
 3. says, for each measurement, whether it is **valid** (a leg folded under the body or
    a hidden wing gives a meaningless length), with one classifier per measurement;
 
@@ -74,7 +75,6 @@ millimetres, its confidence and its validity, plus the scale and the 42 keypoint
 | Model | Architecture | Training data | Evaluation |
 |---|---|---|---|
 | Pose ensemble | 5 × YOLO-pose (Ultralytics `yolo26n-pose`, 640 px), one per cross-validation fold | ~2,500 annotated dorsal images of 4 insect orders | OKS AP 0.810 ± 0.007 on held-out folds |
-| Scale-bar detector | YOLO | | |
 | Validity classifiers | one random forest per measurement | ~1,200 images with a validity label per measurement | per-measurement MCC and AP: see the model card |
 
 The annotated images come from natural-history collections and cannot be
@@ -142,7 +142,7 @@ of them for making their images available.
 
 ### Software
 
-The pose and scale-bar models are built on
+The pose models are built on
 [Ultralytics YOLO](https://github.com/ultralytics/ultralytics) (Jocher et al., 2026,
 [arXiv:2606.03748](https://arxiv.org/abs/2606.03748)); annotation relies on
 [Label Studio](https://labelstud.io/). Other third-party components are listed in

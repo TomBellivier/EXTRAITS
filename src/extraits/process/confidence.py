@@ -19,7 +19,7 @@ POSE (per-measurement), two interchangeable signals -- pick one in config:
 POSE (whole insect):
     overall_pose_confidence(...)
 SCALE:
-    scale_bar_confidence(...)                 -> bar_conf * text_conf * ocr
+    scale_bar_confidence(...)                 -> bar_quality * ocr
     ruler_confidence(...)                     -> magnitude separation of groups
 CONVERSION (pixels -> mm):
     converted_measurement_confidence(...)     -> combine measurement & scale
@@ -152,22 +152,19 @@ def overall_pose_confidence(detection_conf: float, keypoint_confidences,
 # ========================================================================== #
 # 3. SCALE -- scale-bar confidence
 # ========================================================================== #
-def scale_bar_confidence(bar_box_conf: float,
-                         text_box_conf: float,
-                         ocr_reliability: float) -> float:
+def scale_bar_confidence(bar_quality: float, ocr_reliability: float) -> float:
     """Confidence of a scale read from a scale bar.
 
-    As requested: the PRODUCT of
-        - the detection confidence of the bar box,
-        - the detection confidence of the text box,
-        - the reliability of the OCR read.
+    The PRODUCT of
+        - the quality of the bar (contrast, uniformity, straightness and
+          elongation of the band, mapped to [0, 1)),
+        - the reliability of the OCR read of its label.
 
-    Using a product means the result collapses toward 0 if ANY of the three
-    steps is weak (a mislocated bar, a missed text box, or an unreadable
-    number), which is the desired conservative behaviour. Each factor is clamped
-    to [0, 1] first.
+    Using a product means the result collapses toward 0 if EITHER step is weak (a
+    faint or ragged bar, or a hesitant read), which is the desired conservative
+    behaviour. Each factor is clamped to [0, 1] first.
     """
-    factors = [bar_box_conf, text_box_conf, ocr_reliability]
+    factors = [bar_quality, ocr_reliability]
     clamped = [float(min(1.0, max(0.0, f))) for f in factors]
     result = 1.0
     for f in clamped:

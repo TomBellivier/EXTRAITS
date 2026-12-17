@@ -26,8 +26,6 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 
-# Paths of the public repository (files, or folders copied whole). Anything else stays
-# private: HANDOFF.md, .TODO.txt, weights, data folders, ...
 ALLOWED = [
     ".dockerignore",
     ".gitattributes",
@@ -43,6 +41,7 @@ ALLOWED = [
     "docker",
     "docker-compose.yml",
     "docs",
+    "example.png",           # README illustration (Hawaii Beetles, CC-BY-4.0)
     "examples",
     "pyproject.toml",
     "research",
@@ -60,7 +59,7 @@ FORBIDDEN_FILES = [
     "*/__pycache__/*", "*.pyc", "*.egg-info/*",
 ]
 # Files that are data-like but expected.
-EXPECTED_EXCEPTIONS = {"src/extraits/annotation/annotation_protocol.pdf"}
+EXPECTED_EXCEPTIONS = {"src/extraits/annotation/annotation_protocol.pdf", "example.png"}
 MAX_SIZE = 1_000_000          # bytes; larger files must be listed in EXPECTED_EXCEPTIONS
 
 # Strings that must not leak (checked in every text file of the export).
@@ -175,7 +174,7 @@ def main(argv: list[str] | None = None) -> int:
     print("\nChecks passed. Create the public history (by hand, after reviewing the files):\n"
           f"  cd {target}\n"
           "  git init -b main && git add -A && git commit -m \"EXTRAITS 0.1.0\"\n"
-          "  git remote add origin git@github.com:TomBellivier/EXTRAITS.git\n"
+          "  git remote add origin https://github.com/TomBellivier/EXTRAITS.git\n"
           "  git push -u origin main")
     return 0
 

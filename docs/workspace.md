@@ -15,7 +15,6 @@ The models folder can be set apart: `--models-dir DIR`, else `EXTRAITS_MODELS`, 
 ├── run.yaml                          settings of `extraits run` (extraits run --init)
 ├── models/                           models `extraits process` uses (docs/models.md)
 │   ├── pose/                         pose ensemble: <member>/best.pt + model_card.json, ensemble.json
-│   ├── scale_bar/best.pt             scale-bar detector
 │   └── measurement_validity/         one random forest per measurement + metrics.csv
 ├── images/<order>/...                annotated images, one folder per insect order (training)
 ├── annotations/                      annotation files (docs/annotation.md)

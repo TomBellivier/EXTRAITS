@@ -26,21 +26,17 @@ MODELS_DIR: Path = workspace.models_dir()
 # over the models (mean + std in the CSV).
 POSE_MODELS_DIR: Path = MODELS_DIR / workspace.POSE_SUBDIR
 
-# YOLO scale-bar detector.
-SCALE_BAR_MODEL_PATH: Path = MODELS_DIR / workspace.SCALE_BAR_SUBPATH
-
 # Measurement-validity classifiers and their decision thresholds.
 MEASUREMENT_CLASSIFIER_DIR: Path = MODELS_DIR / workspace.VALIDITY_SUBDIR
 MEASUREMENT_CLASSIFIER_METRICS_CSV: Path = MEASUREMENT_CLASSIFIER_DIR / workspace.VALIDITY_METRICS_NAME
 
 
 def use_models_dir(models_dir) -> None:
-    """Point every model path at `models_dir` (layout: pose/, scale_bar/, measurement_validity/)."""
-    global MODELS_DIR, POSE_MODELS_DIR, SCALE_BAR_MODEL_PATH
+    """Point every model path at `models_dir` (layout: pose/, measurement_validity/)."""
+    global MODELS_DIR, POSE_MODELS_DIR
     global MEASUREMENT_CLASSIFIER_DIR, MEASUREMENT_CLASSIFIER_METRICS_CSV
     MODELS_DIR = Path(models_dir).expanduser().resolve()
     POSE_MODELS_DIR = MODELS_DIR / workspace.POSE_SUBDIR
-    SCALE_BAR_MODEL_PATH = MODELS_DIR / workspace.SCALE_BAR_SUBPATH
     MEASUREMENT_CLASSIFIER_DIR = MODELS_DIR / workspace.VALIDITY_SUBDIR
     MEASUREMENT_CLASSIFIER_METRICS_CSV = MEASUREMENT_CLASSIFIER_DIR / workspace.VALIDITY_METRICS_NAME
 
@@ -170,25 +166,20 @@ OVERALL_POSE_METHOD = "det_x_kp"         # "det_x_kp" | "min"
 # --------------------------------------------------------------------------- #
 # Scale bar
 # --------------------------------------------------------------------------- #
+# The bar is found by analysing image rows and columns and its label read by
+# EasyOCR (extraits/scale/scale_bar.py, where the search parameters live). A bar is
+# only kept with a label holding a value and a unit, confirmed by a second read;
+# its confidence (bar quality x OCR reliability) must also exceed this threshold.
 SCALE_BAR_CONF_THRESHOLD = 0.1
-SCALE_BAR_PADDING = 20
-
-# The scale-bar model is expected to detect TWO boxes: the bar and the text.
-# Set the class ids below to match YOUR model. When the model is loaded, its
-# class map (model.names) is printed so you can verify these values.
-# If your model has a single class, set SCALE_BAR_TEXT_CLASS_ID = None; the text
-# confidence then falls back to SCALE_BAR_MISSING_BOX_CONF and OCR is read from
-# the (padded) bar crop.
-SCALE_BAR_BAR_CLASS_ID = 0               # <-- VERIFY against model.names
-SCALE_BAR_TEXT_CLASS_ID = 1              # <-- VERIFY against model.names (or None)
-SCALE_BAR_MISSING_BOX_CONF = 1.0         # neutral value when a box is absent
 
 # --------------------------------------------------------------------------- #
 # Ruler (Fourier analysis)
 # --------------------------------------------------------------------------- #
 RULER_RATIO = 5                          # image sub-sampling factor
 RULER_GRADUATION_MM = 1.0                # physical spacing of the ruler ticks
-RULER_CONF_THRESHOLD = 0.03
+# Calibrated on 157 annotated ruler images and 346 images without a ruler
+# (paper/scripts/ruler_threshold.py): the threshold maximising Youden's J.
+RULER_CONF_THRESHOLD = 0.05
 
 HORIZONTAL_RULER_ONLY = True
 
@@ -244,8 +235,8 @@ OPTIONAL_COLUMNS = {
     "needs_review":         True,   # derived boolean from confidence thresholds
     "scale_bar_confidence" :  True,
     "ruler_confidence" : True,
-    "scale_bar_box":        True,   # scale-bar detection box, 'x1,y1,x2,y2'
-    "scale_text_box":       True,   # scale-bar text box, 'x1,y1,x2,y2' (blank if no text class)
+    "scale_bar_box":        True,   # scale bar found, 'x1,y1,x2,y2'
+    "scale_text_box":       True,   # area read for the scale-bar label, 'x1,y1,x2,y2'
     "scale_ocr_text":       True,   # scale-bar raw OCR read
     "ruler_line":           True,   # ruler: row/col index the reading was taken at
     "ruler_orientation":    True,   # ruler: "horizontal" | "vertical"

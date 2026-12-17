@@ -12,6 +12,13 @@ the files `extraits process` loads (extraits/validity/predict.py). The evaluatio
 outputs (PR curves, confusion matrices, importances, summaries) go to
 <workspace>/results/meas_classifier/training/.
 
+Keypoints: by default the classifiers learn from the keypoints PREDICTED for each
+labelled image by the member of the pose ensemble that did not see it (out-of-fold,
+extraits/validity/oof.py), i.e. from what `extraits process` will give them. Trained on
+the annotated keypoints instead (`--keypoints annotated`), they never see the positions
+the pose model gives to hidden parts, and let through about a third of invalid
+measurements on predicted keypoints (against about a tenth).
+
 Convention: the positive class is "non measurable" (minority class).
 Protocol: stratified k-fold (5), out-of-fold predictions; the decision threshold
 (`threshold_median` of metrics.csv) is chosen on an inner partition of the train set
@@ -319,8 +326,12 @@ MODEL_NAME, _, MODEL_FEATURES, MODEL_FACTORY = APPROACHES[0]
 
 
 def run_training(annotation_data: str | Path, models_dir: str | Path, out_dir: str | Path,
-                 min_minority: int = MIN_MINORITY, n_folds: int = N_FOLDS) -> Path:
+                 min_minority: int = MIN_MINORITY, n_folds: int = N_FOLDS,
+                 predicted_keypoints: pd.DataFrame | None = None) -> Path:
     """Train, evaluate and save the classifiers. Returns `models_dir`.
+
+    `predicted_keypoints` (extraits.validity.oof.oof_keypoints): train and evaluate on
+    these keypoints instead of the annotated ones. None: annotated keypoints.
 
     Side effects: `models_dir`/rf_related_<measure>.joblib + metrics.csv (a measurement
     below the safeguard loses its old model), and the evaluation outputs in `out_dir`.
@@ -353,6 +364,14 @@ def run_training(annotation_data: str | Path, models_dir: str | Path, out_dir: s
         print(f"{int(incomplete.sum())} image(s) with an incomplete annotation left out "
               f"({len(frame) - int(incomplete.sum())} kept)")
         frame = frame.loc[~incomplete].reset_index(drop=True)
+
+    keypoint_source = "annotated"
+    if predicted_keypoints is not None:
+        from extraits.validity.oof import use_predicted_keypoints
+
+        frame = use_predicted_keypoints(frame, columns.x, columns.y, predicted_keypoints)
+        keypoint_source = "predicted_oof"
+    print(f"Keypoints: {keypoint_source} ({len(frame)} images)")
 
     # Prevalence per measurement: used by the safeguard and to read the accuracies.
     prevalence = []
@@ -413,6 +432,7 @@ def run_training(annotation_data: str | Path, models_dir: str | Path, out_dir: s
         gc.collect()
 
     metrics = pd.DataFrame(rows)
+    metrics["keypoints"] = keypoint_source
     metrics.to_csv(OUT_DIR / "metrics.csv", index=False)
     print(f"\n{len(metrics)} rows written to {OUT_DIR / 'metrics.csv'}")
     # The decision threshold is part of the model: it goes with the .joblib files,

@@ -1,1 +1,1 @@
-"""Scale detectors: scale bar (YOLO boxes + EasyOCR) and ruler (Fourier analysis)."""
+"""Scale readers: scale bar (row and column analysis + EasyOCR) and ruler (Fourier analysis)."""

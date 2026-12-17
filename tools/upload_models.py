@@ -1,6 +1,6 @@
 """Publish the EXTRAITS models on the Hugging Face Hub (maintainers only).
 
-Uploads a models folder (pose/, scale_bar/, measurement_validity/) to a Hub model
+Uploads a models folder (pose/, measurement_validity/) to a Hub model
 repository in one commit, together with a generated model card (README.md),
 tags that commit, and rewrites the package manifest src/extraits/models.yaml
 (repository, commit hash, tag, sha256 of every file) that
@@ -47,8 +47,6 @@ def collect_files(models_dir: Path) -> list[str]:
     found += sorted(pose.glob("*/best.pt")) + sorted(pose.glob("*/model_card.json"))
     if (pose / "ensemble.json").is_file():
         found.append(pose / "ensemble.json")
-    if (models_dir / workspace.SCALE_BAR_SUBPATH).is_file():
-        found.append(models_dir / workspace.SCALE_BAR_SUBPATH)
     found += sorted(validity.glob("*.joblib"))
     if (validity / workspace.VALIDITY_METRICS_NAME).is_file():
         found.append(validity / workspace.VALIDITY_METRICS_NAME)
@@ -159,7 +157,6 @@ on dorsal images:
 | Folder | Model | Role |
 |---|---|---|
 | `pose/` | ensemble of YOLO-pose models (one per cross-validation fold) | 42 keypoints, from which 27 measurements are derived |
-| `scale_bar/` | YOLO detector | finds the scale bar; its value is read by EasyOCR |
 | `measurement_validity/` | one random forest per measurement (scikit-learn) | says whether each measurement is valid |
 
 Download them with the EXTRAITS command line, which checks every file against
@@ -178,9 +175,8 @@ project. The images are not redistributable, so neither the images nor the
 annotations are published.
 
 {_data_section(annotation_data)}
-The pose models are fine-tuned from Ultralytics `yolo26n-pose.pt`. The scale-bar
-detector was trained outside the EXTRAITS repository and is published as weights
-only.
+The pose models are fine-tuned from Ultralytics `yolo26n-pose.pt`. The scale (scale
+bar or ruler) is read without any trained model.
 
 ## Evaluation
 
@@ -233,7 +229,7 @@ def manifest_text(repo_id: str, revision: str | None, tag: str, files: dict) -> 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--models-dir", required=True, type=Path,
-                   help="Folder with pose/, scale_bar/ and measurement_validity/.")
+                   help="Folder with pose/ and measurement_validity/.")
     p.add_argument("--tag", required=True, help="Release name of the models, e.g. v0.1.0.")
     p.add_argument("--repo-id", default=DEFAULT_REPO_ID)
     p.add_argument("--annotation-data", type=Path, default=None,

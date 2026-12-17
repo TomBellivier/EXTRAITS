@@ -62,6 +62,15 @@ The features are the keypoint coordinates of the anatomical neighbourhood of the
 measurement, expressed in the bounding box of the keypoints, plus the insect order
 (`src/extraits/validity/features.py`).
 
+By default (`--keypoints predicted`) these coordinates are the keypoints *predicted*
+for each labelled image by the member of the pose ensemble that did not see it (the
+test-fold predictions of the cross-validation runs, `runs/<member>/predictions/`), i.e.
+what `extraits process` gives the classifiers, hidden parts included. The training runs
+of the ensemble must therefore be in the workspace. `--keypoints annotated` trains on
+the annotated keypoints instead; such classifiers transfer poorly to predicted
+keypoints (on the published data, about 37% of the kept measurements are invalid,
+against 11%).
+
 ## Everything at once
 
 `extraits run` chains annotations, checks, both trainings, measuring and analyses as

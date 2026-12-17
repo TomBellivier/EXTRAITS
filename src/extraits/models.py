@@ -4,7 +4,6 @@ The models are downloaded from a pinned revision (a commit hash, which cannot
 change) into a models folder with the layout `extraits process` reads:
 
     <models>/pose/<run_id>/best.pt (+ model_card.json), pose/ensemble.json
-    <models>/scale_bar/best.pt
     <models>/measurement_validity/rf_related_<measure>.joblib + metrics.csv
 
 The repository, the revision and the sha256 of every file come from the manifest
@@ -37,7 +36,6 @@ MANIFEST_PATH = Path(__file__).with_name("models.yaml")
 # Top-level folder of the models folder -> component name used by --only.
 COMPONENTS: dict[str, str] = {
     "pose": workspace.POSE_SUBDIR,
-    "scale_bar": str(workspace.SCALE_BAR_SUBPATH.parent),
     "measurement_validity": workspace.VALIDITY_SUBDIR,
 }
 

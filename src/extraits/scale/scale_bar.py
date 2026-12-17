@@ -1,17 +1,21 @@
-"""Scale-bar detection: YOLO boxes (bar + text) and EasyOCR read of the value.
+"""Scale-bar reading: the bar is found by analysing image rows and columns, its label by OCR.
 
-The YOLO detector finds the BAR box and, optionally, the TEXT box (class ids
-`SCALE_BAR_BAR_CLASS_ID` / `SCALE_BAR_TEXT_CLASS_ID` of the process config). The
-text is read by EasyOCR (GPU when available), parsed into a length in mm, and
-divided into the bar length in pixels.
+A scale bar is a long, thin, straight band of uniform colour that stands out from
+its background. Each row of the (downsampled) grey-level image is scanned for long
+runs of pixels darker, or lighter, than their vertical neighbourhood (morphological
+top-hat with a vertical element); runs with the same ends on consecutive rows form a
+candidate bar. Columns are scanned likewise for vertical bars. Nothing is trained.
 
-    detect_scale_bar(...) -> ScaleBarDetection
+The best candidates are then checked by their label: EasyOCR reads the area around
+the bar, and a candidate is kept only if the text holds a value with a unit, little
+else, and the same value on two reads. The bar length in pixels divided by the value
+in mm gives the scale.
 
-The result carries the confidence ingredients (bar box score, text box score, OCR
-reliability); the final scale-bar confidence is computed in
+    detect_scale_bar(img_bgr) -> ScaleBarDetection
+
+The result carries the confidence ingredients (bar quality, OCR reliability); the
+final scale-bar confidence is computed in
 `extraits.process.confidence.scale_bar_confidence`, with every other confidence.
-With a single-class model, set SCALE_BAR_TEXT_CLASS_ID = None: the OCR then reads
-the padded bar crop. Nothing is trained here.
 """
 
 from __future__ import annotations
@@ -22,7 +26,6 @@ from dataclasses import dataclass
 
 import cv2
 import numpy as np
-from ultralytics import YOLO
 
 import easyocr
 
@@ -60,53 +63,106 @@ def _ensure_ocr_reader():
 
 
 # --------------------------------------------------------------------------- #
-# Result container
+# Parameters of the bar search (fractions refer to the side of the image the bar
+# runs along, or across for the thickness)
+# --------------------------------------------------------------------------- #
+WORK_SIZE = 2400        # longest side of the image analysed (px)
+MAX_THICKNESS = 0.025   # maximal bar thickness, fraction of the image side across it
+MIN_LENGTH = 0.06       # minimal bar length, fraction of the image side along it
+END_TOLERANCE = 3       # tolerance on the ends of a run from one row to the next (px)
+MIN_CONTRAST = 40       # grey levels between a bar and its vertical neighbourhood
+CANDIDATES_READ = 3     # number of best candidates whose label is read
+MAX_EXTRA_CHARACTERS = 3  # letters/digits allowed in the label besides value and unit
+
+
+# --------------------------------------------------------------------------- #
+# Result containers
 # --------------------------------------------------------------------------- #
 @dataclass
+class BarCandidate:
+    """A long, thin band of uniform colour, in full-resolution pixels."""
+    orientation: str        # "horizontal" | "vertical"
+    start: float            # first pixel along the bar
+    end: float              # last pixel along the bar
+    top: float              # first pixel across the bar
+    bottom: float           # last pixel across the bar
+    score: float            # contrast, uniformity, straightness and elongation
+    dark: bool = True       # darker than its surroundings
+
+    @property
+    def length(self) -> float:
+        return self.end - self.start
+
+    @property
+    def thickness(self) -> float:
+        return self.bottom - self.top + 1
+
+    @property
+    def box(self) -> tuple[int, int, int, int]:
+        """(x1, y1, x2, y2) in image coordinates."""
+        a, b, c, d = (int(round(v)) for v in (self.start, self.top, self.end, self.bottom))
+        return (a, b, c, d) if self.orientation == "horizontal" else (b, a, d, c)
+
+    @property
+    def quality(self) -> float:
+        """Score mapped to [0, 1)."""
+        return self.score / (1.0 + self.score)
+
+
+@dataclass
 class ScaleBarDetection:
-    """Outcome of a scale-bar detection on one image."""
-    px_per_mm: float | None         # None if detection / OCR failed
+    """Outcome of a scale-bar search on one image."""
+    px_per_mm: float | None         # None if no bar with a readable label was found
     info: str                       # human-readable log line
-    bar_box_conf: float | None      # detection score of the bar box
-    text_box_conf: float | None     # detection score of the text box
-    ocr_reliability: float | None   # EasyOCR reliability of the parsed read
+    bar_quality: float | None       # quality of the retained bar, in [0, 1)
+    ocr_reliability: float | None   # EasyOCR reliability of the label read
     bar_box: tuple[int, int, int, int] | None = None    # (x1, y1, x2, y2)
-    text_box: tuple[int, int, int, int] | None = None   # (x1, y1, x2, y2)
+    text_box: tuple[int, int, int, int] | None = None   # area read by OCR (x1, y1, x2, y2)
     ocr_text: str | None = None                          # raw OCR read (joined fragments)
 
 
 # --------------------------------------------------------------------------- #
 # OCR text parsing
 # --------------------------------------------------------------------------- #
+# A value preceded by a comma or a point is the end of a decimal whose start was lost
+# (',5 mm' read from '0,5 mm'): it is not taken.
+_SCALE_PATTERN = re.compile(
+    r"(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(nm|µm|μm|um|microns?|mm|cm|m)\b", re.IGNORECASE)
+_UNIT_PATTERN = re.compile(r"(nm|µm|μm|um|microns?|mm|cm)\b", re.IGNORECASE)
+
+
 def parse_scale_text(text: str) -> tuple[float, str] | None:
     """Extract a (value, unit) pair from raw OCR text.
 
-    Handles formats like '500 µm', '1mm', '0.5 cm'.
-    Fallbacks: number but no unit -> assume µm; no number -> None.
+    Handles formats like '500 µm', '1mm', '0.5 cm'. A read without a unit returns
+    None: a bare number is most often a misread (another label, a fragment of the
+    bar), and guessing its unit gives absurd scales (e.g. '3 3' read as 3 µm).
     """
     text = text.replace("μ", "µ")  # normalise Unicode mu variants
-    pattern_full = r"(\d+(?:[.,]\d+)?)\s*(nm|µm|μm|um|microns?|mm|cm|m)\b"
-    m = re.search(pattern_full, text, re.IGNORECASE)
+    m = _SCALE_PATTERN.search(text)
     if m:
         value_str = m.group(1).replace(",", ".")
         unit = m.group(2).lower().rstrip("s")   # 'microns' -> 'micron'
         return float(value_str), unit
-
-    pattern_num = r"(\d+(?:[.,]\d+)?)"
-    m = re.search(pattern_num, text)
-    if m:
-        value_str = m.group(1).replace(",", ".")
-        return float(value_str), "µm"           # default unit
     return None
 
 
+def label_is_short(text: str) -> bool:
+    """True if the text holds little besides the value and its unit.
+
+    A scale-bar label reads '5 mm'; a long text with a length in it ('rectification
+    targets 50mm x 20mm') belongs to something else.
+    """
+    text = text.replace("μ", "µ")
+    m = _SCALE_PATTERN.search(text)
+    if m is None:
+        return False
+    rest = text[:m.start()] + text[m.end():]
+    return sum(ch.isalnum() for ch in rest) <= MAX_EXTRA_CHARACTERS
+
+
 def _preprocess_for_ocr(crop_rgb: np.ndarray) -> np.ndarray:
-    """Upscale tiny crops and threshold them to help OCR. Returns RGB."""
-    h, w = crop_rgb.shape[:2]
-    if h < 64:
-        scale = 64 / h
-        crop_rgb = cv2.resize(crop_rgb, (int(w * scale), int(h * scale)),
-                              interpolation=cv2.INTER_CUBIC)
+    """Threshold a crop to help OCR on low-contrast labels. Returns RGB."""
     gray = cv2.cvtColor(crop_rgb, cv2.COLOR_RGB2GRAY)
     thresh = cv2.adaptiveThreshold(
         gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 15, 8
@@ -137,151 +193,181 @@ def _ocr_reliability(raw_ocr) -> tuple[str, float]:
 
 
 # --------------------------------------------------------------------------- #
-# Detection helpers
+# Bar search
 # --------------------------------------------------------------------------- #
-def _collect_detections(results) -> list[dict]:
-    """Flatten YOLO results into a list of {x1,y1,x2,y2,conf,cls} dicts."""
-    dets = []
-    for result in results:
-        if result.boxes is None:
+def _runs(row: np.ndarray, min_len: int) -> list[tuple[int, int]]:
+    """(start, end) of the runs of True at least `min_len` pixels long."""
+    d = np.diff(np.concatenate(([0], row.astype(np.int8), [0])))
+    starts, ends = np.flatnonzero(d == 1), np.flatnonzero(d == -1)
+    keep = ends - starts >= min_len
+    return list(zip(starts[keep].tolist(), ends[keep].tolist()))
+
+
+def _horizontal_candidates(grey: np.ndarray) -> list[BarCandidate]:
+    """Horizontal bars of a grey-level image, in its own pixels."""
+    h, w = grey.shape
+    k = max(3, int(MAX_THICKNESS * h) * 2 + 1)
+    element = cv2.getStructuringElement(cv2.MORPH_RECT, (1, k))
+    groups = []
+    for dark, op in ((True, cv2.MORPH_BLACKHAT), (False, cv2.MORPH_TOPHAT)):
+        mask = cv2.morphologyEx(grey, op, element) > MIN_CONTRAST
+        open_groups: dict[tuple[int, int], list] = {}   # last (start, end) -> group
+        for y in range(h):
+            following = {}
+            for s, e in _runs(mask[y], int(MIN_LENGTH * w)):
+                key = next((g for g in open_groups if abs(g[0] - s) <= END_TOLERANCE
+                            and abs(g[1] - e) <= END_TOLERANCE), None)
+                group = open_groups.pop(key) if key else [y, y, [], [], dark]
+                group[1] = y
+                group[2].append(s)
+                group[3].append(e)
+                following[(s, e)] = group
+            groups.extend(open_groups.values())
+            open_groups = following
+        groups.extend(open_groups.values())
+
+    candidates = []
+    for y0, y1, starts, ends, dark in groups:
+        thick = y1 - y0 + 1
+        length = float(np.median(np.array(ends) - np.array(starts)))
+        if thick < 2 or thick > 2 * MAX_THICKNESS * h or length < 4 * thick:
             continue
-        for box in result.boxes:
-            x1, y1, x2, y2 = box.xyxy[0].cpu().numpy().astype(int)
-            conf_score = float(box.conf[0].cpu().numpy())
-            cls_id = int(box.cls[0].cpu().numpy()) if box.cls is not None else -1
-            dets.append({"x1": x1, "y1": y1, "x2": x2, "y2": y2,
-                         "confidence": conf_score, "cls": cls_id})
-    return dets
+        if (y0 <= END_TOLERANCE or y1 >= h - 1 - END_TOLERANCE) and length > 0.5 * w:
+            continue   # a line along the image edge, over half its side: the image frame
+        x0, x1 = int(np.median(starts)), int(np.median(ends))
+        band = grey[y0:y1 + 1, x0:x1].astype(float)
+        above = grey[max(0, y0 - thick - 2):max(0, y0 - 2), x0:x1].astype(float)
+        below = grey[y1 + 3:y1 + thick + 3, x0:x1].astype(float)
+        sides = [s for s in (above, below) if s.size]   # one side only at an image edge
+        if band.size == 0 or not sides:
+            continue
+        # Signed: a dark bar is darker than each side, a light bar lighter.
+        sign = 1.0 if dark else -1.0
+        contrast = min(sign * (s.mean() - band.mean()) for s in sides)
+        if contrast <= 0:
+            continue
+        if not dark:
+            # A light band as light as the area around it is the background left between
+            # a dark bar and its label, not a bar.
+            reach = int(max(6 * thick, 0.35 * length))
+            area = grey[max(0, y0 - reach):y1 + reach + 1, x0:x1]
+            if band.mean() - np.median(area) < MIN_CONTRAST:
+                continue
+        straightness = max(np.std(starts), np.std(ends))
+        score = (contrast / (1.0 + band.std()) * min(1.0, length / (10.0 * thick))
+                 / (1.0 + straightness))
+        candidates.append(BarCandidate("horizontal", x0, x0 + length, y0, y1, score, dark))
+    return candidates
 
 
-def _best_of_class(dets: list[dict], cls_id) -> dict | None:
-    """Most confident detection of a given class (or overall if cls_id is None)."""
-    if cls_id is None:
-        pool = dets
+def find_bar_candidates(img_bgr: np.ndarray) -> list[BarCandidate]:
+    """Horizontal and vertical bar candidates, best first, in full-resolution pixels."""
+    grey = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY) if img_bgr.ndim == 3 else img_bgr
+    h, w = grey.shape
+    f = min(1.0, WORK_SIZE / max(h, w))
+    if f < 1.0:
+        grey = cv2.resize(grey, (round(w * f), round(h * f)), interpolation=cv2.INTER_AREA)
+    candidates = []
+    for orientation, img in (("horizontal", grey), ("vertical", np.ascontiguousarray(grey.T))):
+        for c in _horizontal_candidates(img):
+            c.orientation = orientation
+            c.start, c.end, c.top, c.bottom = (v / f for v in (c.start, c.end, c.top, c.bottom))
+            candidates.append(c)
+    return sorted(candidates, key=lambda c: -c.score)
+
+
+# --------------------------------------------------------------------------- #
+# Label reading
+# --------------------------------------------------------------------------- #
+def _label_area(c: BarCandidate, shape) -> tuple[int, int, int, int]:
+    """(x1, y1, x2, y2) of the area around the bar where its label is looked for."""
+    h, w = shape[:2]
+    along = 0.1 * c.length
+    across = max(6 * c.thickness, 0.35 * c.length)
+    a0, a1 = c.start - along, c.end + along
+    b0, b1 = c.top - across, c.bottom + across
+    if c.orientation == "horizontal":
+        x0, x1, y0, y1 = a0, a1, b0, b1
     else:
-        pool = [d for d in dets if d["cls"] == cls_id]
-    if not pool:
-        return None
-    return max(pool, key=lambda d: d["confidence"])
+        x0, x1, y0, y1 = b0, b1, a0, a1
+    return (int(max(0, x0)), int(max(0, y0)), int(min(w, x1)), int(min(h, y1)))
+
+
+def _read_label(reader, crop_rgb: np.ndarray, vertical: bool):
+    """Read the label several times and keep the first value two reads agree on.
+
+    The crop is upscaled when small; it is read as is, thresholded, enlarged, with a
+    border, then halved (EasyOCR often drops a bold '1' in one of them). Reading stops
+    when the first two reads find no unit. Returns (value_mm, text, reliability), or
+    None when no two reads give the same value with a unit and a short label.
+    """
+    h, w = crop_rgb.shape[:2]
+    f = min(max(1.0, 200 / min(h, w)), 1600 / max(h, w))
+    if f != 1.0:
+        crop_rgb = cv2.resize(crop_rgb, None, fx=f, fy=f,
+                              interpolation=cv2.INTER_CUBIC if f > 1 else cv2.INTER_AREA)
+    kwargs = {"rotation_info": [90, 270]} if vertical else {}
+    variants = (lambda: crop_rgb,
+                lambda: _preprocess_for_ocr(crop_rgb),
+                lambda: cv2.resize(crop_rgb, None, fx=1.5, fy=1.5,
+                                   interpolation=cv2.INTER_CUBIC),
+                lambda: cv2.copyMakeBorder(crop_rgb, 40, 40, 40, 40, cv2.BORDER_REPLICATE),
+                lambda: cv2.resize(crop_rgb, None, fx=0.5, fy=0.5,
+                                   interpolation=cv2.INTER_AREA))
+    reads = []   # (value_mm, text, reliability) of the reads with a usable label
+    unit_seen = False
+    for i, variant in enumerate(variants):
+        if i == 2 and not unit_seen:   # neither of the first two reads found a unit
+            return None
+        text, reliability = _ocr_reliability(
+            reader.readtext(variant(), detail=1, paragraph=False, **kwargs))
+        unit_seen = unit_seen or _UNIT_PATTERN.search(text) is not None
+        parsed = parse_scale_text(text)
+        if parsed is None or not label_is_short(text):
+            continue
+        value_mm = parsed[0] * UNIT_TO_MM.get(parsed[1], 1.0)
+        if value_mm <= 0:
+            continue
+        for previous in reads:
+            if abs(previous[0] - value_mm) <= 1e-9 * value_mm:
+                return value_mm, text, (previous[2] + reliability) / 2
+        reads.append((value_mm, text, reliability))
+    return None
 
 
 # --------------------------------------------------------------------------- #
 # Main entry point
 # --------------------------------------------------------------------------- #
-def detect_scale_bar(
-    scale_bar_model: YOLO,
-    img_bgr: np.ndarray,
-    img_path: str | None = None,
-    conf: float = 0.25,
-    padding: int = 20,
-    bar_class_id: int | None = 0,
-    text_class_id: int | None = 1,
-    missing_box_conf: float = 1.0,
-    device: str | None = None,
-) -> ScaleBarDetection:
-    """Run scale-bar YOLO detection + EasyOCR on a single image.
+def detect_scale_bar(img_bgr: np.ndarray) -> ScaleBarDetection:
+    """Find the scale bar of an image and read its value.
 
-    Parameters
-    ----------
-    scale_bar_model : loaded YOLO model.
-    img_bgr         : the image in BGR (used for detection, cropping and OCR).
-    img_path        : kept for logging only; detection now runs on img_bgr so
-                      the same code path works for in-memory (Hugging Face)
-                      images that never touch the disk.
-    conf            : YOLO detection confidence threshold.
-    padding         : extra pixels around a crop before OCR.
-    bar_class_id    : class id of the BAR box (px width is taken from it).
-    text_class_id   : class id of the TEXT box (OCR crop + text confidence);
-                      set to None if the model has no dedicated text class.
-    missing_box_conf: neutral confidence used when a box class is absent.
-    device          : where the model runs ("cpu", "cuda:0", "mps"...); None lets
-                      Ultralytics pick (first GPU if any).
-
-    Returns
-    -------
-    ScaleBarDetection
+    The best `CANDIDATES_READ` candidate bars are tried in turn; the first whose label
+    is read (value with a unit, confirmed by a second read) gives the scale.
     """
-    if scale_bar_model is None:
-        return ScaleBarDetection(None, "Scale bar model not loaded.", None, None, None)
-
-    # Detection runs on the in-memory array (Ultralytics accepts a BGR ndarray),
-    # so the scale bar works identically for local files and HF images.
-    results = scale_bar_model.predict(source=img_bgr, conf=conf, verbose=False,
-                                      **({"device": device} if device else {}))
-    dets = _collect_detections(results)
-    if not dets:
-        return ScaleBarDetection(None, "No scale bar detected.", None, None, None)
-
-    # ---- pick the BAR box (drives the pixel length) --------------------------
-    bar = _best_of_class(dets, bar_class_id)
-    if bar is None:
-        # The configured bar class was not found; fall back to the single most
-        # confident detection so the pipeline still works on 1-class models.
-        bar = max(dets, key=lambda d: d["confidence"])
-    bar_box_conf = bar["confidence"]
-    bar_box = (bar["x1"], bar["y1"], bar["x2"], bar["y2"])
-
-    bar_px = float(bar["x2"] - bar["x1"])
-    if bar_px <= 0:
-        return ScaleBarDetection(None, "Scale bar box has zero width.",
-                                 bar_box_conf, None, None, bar_box=bar_box)
-
-    # ---- pick the TEXT box (drives the OCR crop) -----------------------------
-    text = _best_of_class(dets, text_class_id) if text_class_id is not None else None
-    if text is not None:
-        text_box_conf = text["confidence"]
-        text_box = (text["x1"], text["y1"], text["x2"], text["y2"])
-        crop_src = text
-    else:
-        # No dedicated text box: OCR the padded bar crop and use a neutral score.
-        text_box_conf = missing_box_conf
-        text_box = None
-        crop_src = bar
-
-    # ---- crop and run OCR ----------------------------------------------------
-    h_img, w_img = img_bgr.shape[:2]
-    cx1 = max(0, crop_src["x1"] - padding)
-    cy1 = max(0, crop_src["y1"] - padding)
-    cx2 = min(w_img, crop_src["x2"] + padding)
-    cy2 = min(h_img, crop_src["y2"] + padding)
-    crop_bgr = img_bgr[cy1:cy2, cx1:cx2]
-    crop_rgb = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2RGB)
-    processed = _preprocess_for_ocr(crop_rgb)
-
-    try:
-        reader = _ensure_ocr_reader()
-        raw_ocr = reader.readtext(processed, detail=1, paragraph=False)
-    except Exception as exc:  # noqa: BLE001 - report any OCR failure in the log
-        return ScaleBarDetection(None, f"OCR failed: {exc}",
-                                 bar_box_conf, text_box_conf, 0.0,
-                                 bar_box=bar_box, text_box=text_box)
-
-    full_text, ocr_reliability = _ocr_reliability(raw_ocr)
-    parsed = parse_scale_text(full_text)
-
-    if parsed is None:
-        return ScaleBarDetection(
-            None,
-            f"Scale bar detected (bar_conf={bar_box_conf:.3f}) "
-            f"but OCR text not parsed: '{full_text}'",
-            bar_box_conf, text_box_conf, ocr_reliability,
-            bar_box=bar_box, text_box=text_box, ocr_text=full_text,
-        )
-
-    scale_value, unit = parsed
-    mm_value = scale_value * UNIT_TO_MM.get(unit, 1.0)
-    if mm_value <= 0:
-        return ScaleBarDetection(
-            None, f"Parsed scale value is zero or negative: {scale_value} {unit}",
-            bar_box_conf, text_box_conf, ocr_reliability,
-            bar_box=bar_box, text_box=text_box, ocr_text=full_text,
-        )
-
-    px_per_mm = bar_px / mm_value
-    info = (f"Scale bar: {scale_value} {unit}  "
-            f"({bar_px:.0f} px -> {mm_value:.4f} mm)  "
-            f"-> {px_per_mm:.2f} px/mm  "
-            f"[bar_conf={bar_box_conf:.3f}, text_conf={text_box_conf:.3f}, "
-            f"ocr={ocr_reliability:.3f}]")
-    return ScaleBarDetection(px_per_mm, info, bar_box_conf, text_box_conf, ocr_reliability,
-                             bar_box=bar_box, text_box=text_box, ocr_text=full_text)
+    candidates = find_bar_candidates(img_bgr)
+    if not candidates:
+        return ScaleBarDetection(None, "No scale bar found.", None, None)
+    reader = _ensure_ocr_reader()
+    img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
+    for c in candidates[:CANDIDATES_READ]:
+        area = _label_area(c, img_bgr.shape)
+        x0, y0, x1, y1 = area
+        crop = img_rgb[y0:y1, x0:x1]
+        if crop.size == 0:
+            continue
+        try:
+            read = _read_label(reader, crop, c.orientation == "vertical")
+        except Exception as exc:  # noqa: BLE001 - report any OCR failure in the log
+            return ScaleBarDetection(None, f"OCR failed: {exc}", c.quality, 0.0,
+                                     bar_box=c.box, text_box=area)
+        if read is None:
+            continue
+        value_mm, text, reliability = read
+        px_per_mm = c.length / value_mm
+        info = (f"Scale bar: '{text}' ({c.length:.0f} px -> {value_mm:.4f} mm) "
+                f"-> {px_per_mm:.2f} px/mm  [{c.orientation}, quality={c.quality:.3f}, "
+                f"ocr={reliability:.3f}]")
+        return ScaleBarDetection(px_per_mm, info, c.quality, reliability,
+                                 bar_box=c.box, text_box=area, ocr_text=text)
+    return ScaleBarDetection(None, "No bar with a readable label (value and unit).",
+                             candidates[0].quality, 0.0)

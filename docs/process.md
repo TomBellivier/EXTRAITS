@@ -24,8 +24,9 @@ models were trained on: Coleoptera, Diptera, Hymenoptera, Lepidoptera.
    where no model detects an insect (box score < 0.25) gets an empty row.
 2. **Measurements.** Each measurement is the length of a chain of keypoints (e.g. the
    femur, the whole hind leg, the wing length), defined in `src/extraits/kp_infos.yaml`.
-3. **Scale.** With `--scale auto` (default), a YOLO detector looks for a **scale bar**
-   and EasyOCR reads its value (e.g. "2 mm"); when there is none, the image is searched
+3. **Scale.** With `--scale auto` (default), the image rows and columns are scanned for
+   a **scale bar** (a long, thin band of uniform colour) and EasyOCR reads its label
+   (e.g. "2 mm", confirmed by a second read); when there is none, the image is searched
    for a **ruler**, whose graduation spacing is found by Fourier analysis. `--scale
    scale_bar`, `--scale ruler` or `--scale none` restrict it. Without a scale, the
    millimetre columns are empty.
@@ -71,7 +72,7 @@ signals, **not calibrated probabilities**: a 0.9 does not guarantee a given erro
 |---|---|
 | `<measure> [conf]` | the lowest confidence of the keypoints of the measurement (a distance is only as good as its weakest endpoint) |
 | `overall_pose_confidence` | box score of the insect × mean keypoint confidence |
-| `scale_bar_confidence` | bar box score × text box score × OCR reliability |
+| `scale_bar_confidence` | bar quality (contrast, uniformity, straightness) × OCR reliability |
 | `ruler_confidence` | separation between the main graduation frequency and the others (1 = a single clear graduation) |
 | `scale_confidence` | the confidence of the scale method used |
 | `needs_review` | `overall_pose_confidence` or `scale_confidence` below 0.5 |

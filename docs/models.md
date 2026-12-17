@@ -12,8 +12,6 @@ models/
 │   │   └── model_card.json            ... run_id, approach, fold, metrics, keypoint schema
 │   ├── <run_id>/ ...                  ... one folder per model (one per fold trained)
 │   └── ensemble.json                  ... members + cross-validation estimate of their folds
-├── scale_bar/
-│   └── best.pt                        <- YOLO scale-bar detector
 └── measurement_validity/              <- measurement-validity classifiers
     ├── rf_related_<measure>.joblib    ... one random forest per measurement
     └── metrics.csv                    ... their per-measurement decision thresholds
@@ -28,7 +26,6 @@ models/
 | `pose/` | `extraits train pose --optimise` | the folder is **replaced** by one model per outer fold (5, or those of `--folds`) |
 | `pose/` | `extraits pose evaluate run_id=...` | the folder is **replaced** by that single model |
 | `measurement_validity/` | `extraits train validity` | the classifiers and their `metrics.csv` are **replaced** |
-| `scale_bar/` | trained outside EXTRAITS | drop the `best.pt` file in by hand |
 
 `--no-export` (or `retain.enabled=false`) leaves `pose/` untouched. Only `yolo_pooled`
 runs are exported (`retain.approaches` in `extraits/pose/configs/config.yaml`): one

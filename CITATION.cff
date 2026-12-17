@@ -10,12 +10,12 @@ authors:
     given-names: Tom
     orcid: "https://orcid.org/0009-0009-0915-9679"
     affiliation: "LIBRe, cE3c - Centre for Ecology, Evolution and Environmental Changes, Faculdade de Ciências, Universidade de Lisboa, Portugal"
-version: 0.1.0
-date-released: "22-11-2026"
+version: 0.2.0
+date-released: "2026-12-17"
 license: MIT
 repository-code: "https://github.com/TomBellivier/EXTRAITS"
 url: "https://github.com/TomBellivier/EXTRAITS"
-doi: "10.5281/zenodo.24439992"   
+doi: "10.5281/zenodo.24439992"
 keywords:
   - insects
   - morphometrics

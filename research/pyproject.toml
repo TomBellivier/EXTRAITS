@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "extraits-research"
-version = "0.1.0"
+version = "0.2.0"
 description = "Research approaches and comparisons of the EXTRAITS paper (pose approaches b-h, scripts)."
 license = { text = "MIT" }
 requires-python = ">=3.10"

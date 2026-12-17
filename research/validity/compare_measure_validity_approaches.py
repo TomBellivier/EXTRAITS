@@ -17,6 +17,13 @@ Usage
 ::
 
     python research/validity/compare_measure_validity_approaches.py [--workspace W]
+        [--keypoints annotated|predicted]
+
+``--keypoints predicted`` (what production uses, see extraits/validity/oof.py) compares
+the approaches on the out-of-fold keypoints of the pose ensemble, with their
+confidences for the threshold approaches; the outputs then go to
+comparison_predicted/. Each approach is compared with rf_related by a paired Wilcoxon
+signed-rank test on the per-measurement MCC (wilcoxon_vs_rf_related.csv).
 """
 
 from __future__ import annotations
@@ -59,10 +66,13 @@ NAMES = names_of(APPROACHES)
 
 # --- paths (workspace: --workspace, else $EXTRAITS_WORKSPACE, else the current folder) ---
 _ws = sys.argv[sys.argv.index("--workspace") + 1] if "--workspace" in sys.argv else None
+KEYPOINTS = sys.argv[sys.argv.index("--keypoints") + 1] if "--keypoints" in sys.argv else "annotated"
+assert KEYPOINTS in ("annotated", "predicted"), KEYPOINTS
 # Same single input as the production training: the annotation table.
 ANNOTATION_DATA = workspace.annotation_table(_ws)
 # Next to (never instead of) the production outputs.
-OUT_DIR = workspace.results_dir(_ws) / "meas_classifier" / "comparison"
+OUT_DIR = workspace.results_dir(_ws) / "meas_classifier" / (
+    "comparison" if KEYPOINTS == "annotated" else "comparison_predicted")
 
 # --- protocol ----------------------------------------------------------------
 N_FOLDS = 5
@@ -83,7 +93,19 @@ def main() -> None:
         )
     frame, columns = load_annotation_data(ANNOTATION_DATA)
     group_cols = [f"{g}_one_hot" for g in INSECT_GROUPS]
-    print(f"{len(frame)} images | {columns.summary()}")
+    if KEYPOINTS == "predicted":
+        from extraits.validity.oof import image_key, oof_keypoints, use_predicted_keypoints
+
+        status_columns = list(columns.status.values())
+        frame = frame.loc[~frame[status_columns].isna().any(axis=1)].reset_index(drop=True)
+        predicted = oof_keypoints(workspace.models_dir(None, _ws), workspace.workspace_dir(_ws))
+        frame = use_predicted_keypoints(frame, columns.x, columns.y, predicted)
+        rows = predicted.set_index("key").loc[
+            image_key(frame["group"], frame["image_name"]).str.lower().to_numpy()]
+        for point in columns.x:           # the threshold approaches need the confidences
+            frame[f"{point}_conf"] = rows[f"{point}_conf"].to_numpy()
+            columns.conf[point] = f"{point}_conf"
+    print(f"{len(frame)} images ({KEYPOINTS} keypoints) | {columns.summary()}")
 
     # Prevalence per measurement: used by the safeguard and to read the accuracies.
     prevalence = []
@@ -147,6 +169,20 @@ def main() -> None:
         "wins": mcc.idxmax(axis=1).value_counts().reindex(NAMES).fillna(0).astype(int),
     }).sort_values("mean_rank")
     ranking.to_csv(OUT_DIR / "ranking.csv")
+
+    # Paired test on the measurements: is rf_related better than each other approach?
+    from scipy.stats import wilcoxon
+
+    tests = []
+    for name in NAMES:
+        if name == "rf_related":
+            continue
+        diff = mcc["rf_related"] - mcc[name]
+        stat, p = wilcoxon(mcc["rf_related"], mcc[name], zero_method="wilcox")
+        tests.append({"approach": name, "n_measures": len(diff),
+                      "median_mcc_difference": diff.median(), "wilcoxon_W": stat, "p_value": p})
+    pd.DataFrame(tests).to_csv(OUT_DIR / "wilcoxon_vs_rf_related.csv", index=False)
+    print(pd.DataFrame(tests).round(4).to_string(index=False))
 
     # Measurement x approach heatmap (MCC)
     fig, ax = plt.subplots(figsize=(9, 0.42 * len(mcc) + 2.5))

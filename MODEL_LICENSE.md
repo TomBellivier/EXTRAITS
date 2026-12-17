@@ -3,13 +3,13 @@
 | What | Licence |
 |---|---|
 | EXTRAITS source code (this repository) | [MIT](LICENSE) |
-| Official EXTRAITS models (pose ensemble, scale-bar detector, validity classifiers) | [AGPL-3.0](LICENSES/AGPL-3.0.txt) |
+| Official EXTRAITS models (pose ensemble, validity classifiers) | [AGPL-3.0](LICENSES/AGPL-3.0.txt) |
 | EXTRAITS Docker images | [AGPL-3.0](LICENSES/AGPL-3.0.txt) |
 | Models you train or fine-tune with EXTRAITS from the official ones | AGPL-3.0 (derived works) |
 
 ## Why the models are AGPL-3.0
 
-The pose models and the scale-bar detector are Ultralytics YOLO models, fine-tuned
+The pose models are Ultralytics YOLO models, fine-tuned
 from `yolo26n-pose.pt` and trained with the Ultralytics library, both licensed by
 Ultralytics under the GNU Affero General Public License v3.0. The weights are works
 derived from them and are distributed under the same licence. The measurement-validity

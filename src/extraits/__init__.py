@@ -7,8 +7,8 @@ scale (scale bar or ruler) and converts the measurements to millimetres.
 
 Sub-packages:
     extraits.process   `extraits process` / `extraits analyze`: inference over images
-    extraits.scale     scale-bar (YOLO + OCR) and ruler (Fourier) detectors
+    extraits.scale     scale-bar (row/column analysis + OCR) and ruler (Fourier) readers
     extraits.validity  measurement-validity classifiers
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

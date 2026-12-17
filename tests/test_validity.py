@@ -74,7 +74,8 @@ def test_train_validity_then_inference(tmp_path, monkeypatch):
     (tmp_path / "annotations").mkdir()
     _annotation_table(tmp_path / "annotations" / "annotation_data.csv")
     assert main(["train", "--workspace", str(tmp_path), "validity", "--min-per-class", "5",
-                 "--n-folds", "3", "--models-dir", str(tmp_path / "models")]) == 0
+                 "--n-folds", "3", "--keypoints", "annotated",
+                 "--models-dir", str(tmp_path / "models")]) == 0
     models = tmp_path / "models" / "measurement_validity"
     metrics = pd.read_csv(models / "metrics.csv")
     assert set(metrics["model"]) == {"rf_related"} and len(metrics) > 0
@@ -88,3 +89,68 @@ def test_train_validity_then_inference(tmp_path, monkeypatch):
     scores = classifiers.score(keypoints, "coleoptera")
     assert set(scores) == set(classifiers.models)
     assert all(0.0 <= s["proba"] <= 1.0 and s["pred"] in (0, 1) for s in scores.values())
+
+
+def _fake_ensemble_runs(workspace, table_path, n_members: int = 2):
+    """An ensemble.json and the test-fold predictions of its members, as written by
+    `extraits train pose`: every labelled image but the last predicted once."""
+    table = pd.read_csv(table_path)
+    rng = np.random.default_rng(4)
+    pose = workspace / "models" / "pose"
+    pose.mkdir(parents=True)
+    members = [f"member{k}" for k in range(n_members)]
+    (pose / "ensemble.json").write_text(
+        '{"members": ["' + '", "'.join(members) + '"], "n_members": %d}' % n_members)
+    images = table.iloc[:-1]
+    for k, member in enumerate(members):
+        part = images.iloc[k::n_members]
+        out = workspace / "runs" / member / "predictions"
+        out.mkdir(parents=True)
+        pd.DataFrame({
+            "image_id": part["group"] + "/" + part["image_name"].str.replace(".jpg", ""),
+            "bbox_score": 0.9,
+            "kpts_xy": [rng.uniform(10, 500, 2 * len(KEYPOINT_NAMES)) for _ in range(len(part))],
+            "kpts_score": [rng.uniform(0, 1, len(KEYPOINT_NAMES)) for _ in range(len(part))],
+        }).to_parquet(out / f"test_fold{k}.parquet")
+    return len(images)
+
+
+def test_train_validity_on_out_of_fold_predicted_keypoints(tmp_path, monkeypatch):
+    """Default `--keypoints predicted`: the classifiers learn from the test-fold
+    predictions of the ensemble members, not from the annotated keypoints."""
+    from extraits.cli import main
+    from extraits.validity.oof import oof_keypoints, use_predicted_keypoints
+
+    monkeypatch.delenv("EXTRAITS_MODELS", raising=False)
+    (tmp_path / "annotations").mkdir()
+    table = _annotation_table(tmp_path / "annotations" / "annotation_data.csv")
+    n_predicted = _fake_ensemble_runs(tmp_path, table)
+
+    predicted = oof_keypoints(tmp_path / "models", tmp_path)
+    assert len(predicted) == n_predicted and predicted["key"].is_unique
+    frame = pd.read_csv(table)
+    x = {p: f"{p}_x" for p in KEYPOINT_NAMES}
+    y = {p: f"{p}_y" for p in KEYPOINT_NAMES}
+    replaced = use_predicted_keypoints(frame, x, y, predicted)
+    assert len(replaced) == n_predicted                     # the unpredicted image is left out
+    first = predicted.set_index("key").loc[f"{frame.group[0]}/img0"]
+    assert replaced.loc[0, f"{KEYPOINT_NAMES[0]}_x"] == first[f"{KEYPOINT_NAMES[0]}_x"]
+
+    assert main(["train", "--workspace", str(tmp_path), "validity", "--min-per-class", "5",
+                 "--n-folds", "3", "--models-dir", str(tmp_path / "models")]) == 0
+    metrics = pd.read_csv(tmp_path / "models" / "measurement_validity" / "metrics.csv")
+    assert set(metrics["keypoints"]) == {"predicted_oof"}
+    assert set(metrics["n"]) == {n_predicted}
+
+
+def test_train_validity_predicted_without_runs_says_what_to_do(tmp_path, monkeypatch):
+    import pytest
+
+    from extraits.cli import main
+
+    monkeypatch.delenv("EXTRAITS_MODELS", raising=False)
+    (tmp_path / "annotations").mkdir()
+    _annotation_table(tmp_path / "annotations" / "annotation_data.csv")
+    with pytest.raises(SystemExit, match="--keypoints annotated"):
+        main(["train", "--workspace", str(tmp_path), "validity",
+              "--models-dir", str(tmp_path / "models")])

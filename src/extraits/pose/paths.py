@@ -136,8 +136,8 @@ class ProjectPaths:
     def retained_model(self, name: str, kind: str = "pose") -> Path:
         """Folder of a retained model, read directly by `extraits process`.
 
-        `kind` is the model family ('pose' here; scale_bar/ and measurement_validity/
-        are produced elsewhere).
+        `kind` is the model family ('pose' here; measurement_validity/ is produced
+        elsewhere).
         """
         return self.retained / kind / name
 

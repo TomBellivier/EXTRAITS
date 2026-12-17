@@ -15,7 +15,6 @@ from extraits.cli import main
 FAKE_FILES = {
     "pose/m0/best.pt": b"pose weights",
     "pose/ensemble.json": b"{}",
-    "scale_bar/best.pt": b"scale bar weights",
     "measurement_validity/rf_related_head width.joblib": b"forest",
     "measurement_validity/metrics.csv": b"measure\n",
 }
@@ -64,15 +63,15 @@ def test_shipped_manifest_is_readable():
 
 def test_select_components():
     m = _manifest()
-    assert set(m.select(["scale_bar"])) == {"scale_bar/best.pt"}
+    assert set(m.select(["pose"])) == {"pose/m0/best.pt", "pose/ensemble.json"}
     assert len(m.select(["pose", "measurement_validity"])) == 4
     assert m.select(None) == m.files
 
 
 def test_download_then_skip_when_valid(tmp_path, fake_hub):
     out = models.download_models(tmp_path / "m", manifest=_manifest())
-    assert (out / "scale_bar/best.pt").read_bytes() == FAKE_FILES["scale_bar/best.pt"]
-    assert fake_hub.calls[0]["revision"] == "abc123" and len(fake_hub.calls[0]["files"]) == 5
+    assert (out / "measurement_validity/metrics.csv").read_bytes() == FAKE_FILES["measurement_validity/metrics.csv"]
+    assert fake_hub.calls[0]["revision"] == "abc123" and len(fake_hub.calls[0]["files"]) == 4
     models.download_models(tmp_path / "m", manifest=_manifest())
     assert len(fake_hub.calls) == 1  # nothing downloaded the second time
 
@@ -80,17 +79,17 @@ def test_download_then_skip_when_valid(tmp_path, fake_hub):
 def test_only_missing_or_corrupted_files_are_downloaded(tmp_path, fake_hub):
     models.download_models(tmp_path, manifest=_manifest())
     (tmp_path / "pose/m0/best.pt").write_bytes(b"tampered")
-    (tmp_path / "scale_bar/best.pt").unlink()
+    (tmp_path / "measurement_validity/metrics.csv").unlink()
     models.download_models(tmp_path, manifest=_manifest())
-    assert sorted(fake_hub.calls[1]["files"]) == ["pose/m0/best.pt", "scale_bar/best.pt"]
+    assert sorted(fake_hub.calls[1]["files"]) == ["measurement_validity/metrics.csv", "pose/m0/best.pt"]
     assert models.check_files(tmp_path, _manifest().files) == ([], [])
 
 
 def test_corrupted_download_is_deleted_and_fails(tmp_path, fake_hub):
-    fake_hub.served["scale_bar/best.pt"] = b"not the published file"
-    with pytest.raises(RuntimeError, match="scale_bar/best.pt"):
+    fake_hub.served["measurement_validity/metrics.csv"] = b"not the published file"
+    with pytest.raises(RuntimeError, match="measurement_validity/metrics.csv"):
         models.download_models(tmp_path, manifest=_manifest())
-    assert not (tmp_path / "scale_bar/best.pt").exists()
+    assert not (tmp_path / "measurement_validity/metrics.csv").exists()
     assert (tmp_path / "pose/m0/best.pt").exists()
 
 
@@ -109,10 +108,10 @@ def test_empty_manifest_gives_a_clear_error(tmp_path):
 def test_cli_check(tmp_path, monkeypatch, fake_hub):
     monkeypatch.setattr(models, "load_manifest", lambda *a, **k: _manifest())
     assert main(["download-models", "--models-dir", str(tmp_path), "--check"]) == 1
-    assert main(["download-models", "--models-dir", str(tmp_path), "--only", "scale_bar"]) == 0
+    assert main(["download-models", "--models-dir", str(tmp_path), "--only", "pose"]) == 0
     assert main(["download-models", "--models-dir", str(tmp_path), "--check",
-                 "--only", "scale_bar"]) == 0
-    assert fake_hub.calls[0]["files"] == ["scale_bar/best.pt"]
+                 "--only", "pose"]) == 0
+    assert sorted(fake_hub.calls[0]["files"]) == ["pose/ensemble.json", "pose/m0/best.pt"]
 
 
 def test_upload_script_dry_run(tmp_path, monkeypatch):

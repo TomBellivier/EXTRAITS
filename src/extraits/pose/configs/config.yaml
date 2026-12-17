@@ -96,7 +96,7 @@ finetune:
   name: null              # work folders runs/finetune/<name>, data/pose/finetune/<name>;
                           # null = output folder name (produce), base variant_hash (evaluate)
   overwrite: false        # produce: replace <output>/pose/ when it is not empty
-  copy_other_models: true # produce: copy scale_bar/ and measurement_validity/ next to pose/
+  copy_other_models: true # produce: copy measurement_validity/ next to pose/
   n_folds: 10             # evaluate
   epochs: null            # null = the number of epochs the base model was trained with
   # evaluate, analysis only: an image is "detected" when it carries a skeleton in the

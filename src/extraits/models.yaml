@@ -5,90 +5,90 @@
 # human-readable name of the same revision. Both are null until the models are
 # published.
 repo_id: TomBellivier/extraits-models
-revision: eea00360e1577f36053a4bbf5891e0368c50d2e3
-tag: v0.1.0
+revision: b1839467b49cd7a1534f6abaace60cb91bcfecb6
+tag: v0.2.0
 files:
   measurement_validity/metrics.csv:
-    sha256: 44623d55fafb542b0b9ac5be991e24dfd915c42cb9f07772ff6551894daf2420
-    size: 6319
+    sha256: 9c6bc30ddb3f860fa1c9498b911b7ffe8dbfafface2bbf445814d33f3b879c5d
+    size: 6812
   measurement_validity/rf_related_abdomen length.joblib:
-    sha256: 0332eff6bf4bfdc4c48ff98770a35631a4271fe632423f3bed09cd96194fe929
-    size: 1601081
+    sha256: 7242fd54d27dfd8cb0edeae96b27e5112848cf5d8a5b7459dd55de19f2ea7fa5
+    size: 1866985
   measurement_validity/rf_related_abdomen width.joblib:
-    sha256: 1411e631ee6cd8f5452d452a9bac739bb8831245d64106584b3b4d2df8a9e523
-    size: 1175113
+    sha256: 9e93b6c4db25c0734d86a7847a2acb03d0c867a19943359637b76774f5a2d221
+    size: 1698617
   measurement_validity/rf_related_head length.joblib:
-    sha256: a63cf32381bce8afb763053ec5d20e3917ac18a5ac03ea88e6163cdf4c1f23ce
-    size: 1598617
+    sha256: 25d98f5c9595e80d265e8a11f519913ee8ead51cebe0bc7870e3d1818b84c51d
+    size: 1647561
   measurement_validity/rf_related_head width.joblib:
-    sha256: 58a859a0b72469fd77f1576d94ed1749e7f4b188a81618c1ff6ef3d3201d6d2d
-    size: 1511993
+    sha256: b8594aaa6d93a4665ec9aabb361c56c4212cfc88157252c78b11c7579df9f634
+    size: 2086537
   measurement_validity/rf_related_inter ocular distance.joblib:
-    sha256: 14a1947fce7ad083f0eae3ee0dc92583af3410b50813439a572edb5c65186171
-    size: 913273
+    sha256: f55bae8ec8bc4250bc8b077e22eabd14e8f3fb58d74aacbcc261c76df4319a41
+    size: 2181257
   measurement_validity/rf_related_intertegular distance.joblib:
-    sha256: 6d00760f6fa9be2510b3f28962bd48177cc82128354c9be903ed9fb6f00d8adb
-    size: 559625
+    sha256: 49dbef4092ee3ecc23a480ac3a950cc0598259e69e8adc0fc4d4f8cfe79c44ad
+    size: 705529
   measurement_validity/rf_related_left antenna length.joblib:
-    sha256: 71a487595b4903e769ba336cbf72a34d6fe570fde6ffc76c15f3db2d352f87c3
-    size: 533369
+    sha256: 9741841a9f6012526e2feb19b665fe7893689b80f04b9868402c65e8bd2fc2bc
+    size: 2154313
   measurement_validity/rf_related_left fore wing length.joblib:
-    sha256: 51f06f66c90b402a481b11e7467761afd65b1179b322e4fc0eb15b51a0e84d48
-    size: 1627769
+    sha256: 9f98f0a4317686b2d2b1ebed2d0cab2ed3c91896d07aa0f9e15e8636393c5359
+    size: 1731433
   measurement_validity/rf_related_left fore wing width.joblib:
-    sha256: 8cfdf94ed16ed7ecd609c31e46c62325518ecd66f14521dc18ad253043e4e0f9
-    size: 1850441
+    sha256: 2435d1b9416b75bb45487ed1af3393825eeba02d5443a2358d428621214410e7
+    size: 1943865
   measurement_validity/rf_related_left hind leg femur length.joblib:
-    sha256: 7b19ff925656e49ff347ec55b0154e4a69a7000ce4196df34659f098c4176fcd
-    size: 364361
+    sha256: a84c721eb4677365c80ef1382ba10a7b02ad1b3af1e504336889483f64546a2b
+    size: 810905
   measurement_validity/rf_related_left hind leg length.joblib:
-    sha256: 882cf072140c9f953ff8083566c90db1335ce3c29b8a6e242b0fa2e6345a9ab4
-    size: 256041
+    sha256: 4791e0968371b2f6c8ec77607975dea1e947672e5660d562dcb87cf493e225a5
+    size: 660985
   measurement_validity/rf_related_left hind leg tarsus length.joblib:
-    sha256: 32e087410fe0afb046158110eed6ae92f25d3bf60abce82cf9718319cffd6d93
-    size: 360137
+    sha256: 0225303c28c3523807dc850098239e10aa02429d36911f2a8af1c8dda5bca623
+    size: 2304761
   measurement_validity/rf_related_left hind leg tibia length.joblib:
-    sha256: 2752d41307aa04ae9fb6efaefab0f1b4a01eedd47ed04d907e570721a52bb2ea
-    size: 398057
+    sha256: bfb07524187a7bafa30cd0d25fa3367b1b1fc88233985a0c815e499e63417684
+    size: 2422041
   measurement_validity/rf_related_left hind wing length.joblib:
-    sha256: 3c0080f91da281ba0b89c58ddd69047be8b99b62656665f1b53f7b118e1a3410
-    size: 517849
+    sha256: 7f1db025dd091ff47221a2a4d17a2d7344b4e58d55325fe8d295a667f8a80414
+    size: 699433
   measurement_validity/rf_related_left hind wing width.joblib:
-    sha256: 7baa046462968bd33eba75423ffacc4fa8b6a3c9f5a13c8463191537ea57c53f
-    size: 546601
+    sha256: 965e44131d16c2ee1962404a40ad12b17db2a8ddf56618a226110d4ee89dd516
+    size: 756505
   measurement_validity/rf_related_right antenna length.joblib:
-    sha256: 6586a1aebad6745014d4a3d5de7834c89787e06984f80b9b0628403844d2fc2b
-    size: 624905
+    sha256: f3ba998ce2c7cdfc32f2a9582062cd681fc414b17a58fe1a9d51c64f62829a29
+    size: 2173369
   measurement_validity/rf_related_right fore wing length.joblib:
-    sha256: 98ad7119bdb890c277a19edc760fb1fb874bcd0f882b8909e551a88fc2539380
-    size: 1607129
+    sha256: 347a2613be8265c69b2719e9d18f8cac6862be30f4e7f5f465a2c88c21e9cf8f
+    size: 1564393
   measurement_validity/rf_related_right fore wing width.joblib:
-    sha256: c29ba57afbbcf0505e91ca10727ea654d0862ed6c0bf95f64cb850ae53674336
-    size: 1816857
+    sha256: 0ce1d240a8280b0e6f33fa0990e57c8a68dfa1f291c4007c8eeda5947bbdb007
+    size: 1807561
   measurement_validity/rf_related_right hind leg femur length.joblib:
-    sha256: 248f9ddba90cce7d95e844bbea4d24ea26f9ae9b37f5f471e62553411a4066e0
-    size: 341657
+    sha256: 13d4525278901515a3bc9a49af8dbff82e3ab358de7c1636ab80f14b6a6263f5
+    size: 748521
   measurement_validity/rf_related_right hind leg length.joblib:
-    sha256: 93be03838e36b73438aa99e2e3a7870770e69707b12798ec58df6b3b7c847fcf
-    size: 247577
+    sha256: 38bab79561ac8b3d289433117ceb66b4480dc19b791aaac2ab59c87af29efd47
+    size: 562441
   measurement_validity/rf_related_right hind leg tarsus length.joblib:
-    sha256: 54e9bb057b2caa5fe8059a4c010a57dd214edc6f39397307dae6adfef1d4ff4f
-    size: 390393
+    sha256: fddf3b9d0e19c5b391ee243f0bb176ed4dd642e2437b75dabd4eb7525f942ce3
+    size: 2081257
   measurement_validity/rf_related_right hind leg tibia length.joblib:
-    sha256: 38fd387abec9dff2a368b9085ab2bc254bd6c7f5123e69d0a1ee0a1b32956193
-    size: 433593
+    sha256: b430645761fc099d10b4f070ce85eb53cc44127152b3bf8353738f396e315d0d
+    size: 2495337
   measurement_validity/rf_related_right hind wing length.joblib:
-    sha256: 72c0f8bbe963895f906be2bbc28a679fe717c980e07a8ce600778fb87e6e7892
-    size: 581529
+    sha256: 0f3f15f3efbbbbdfa58779d7b5628787936a9ac69ef79d3f4c033fc3c299f9c9
+    size: 868233
   measurement_validity/rf_related_right hind wing width.joblib:
-    sha256: ba329b4f0b8d8146e28bf2c78242c49fc1b2135baf9486c76fba52ef61f1727b
-    size: 568377
+    sha256: 4ce9168d27351a0b30eacc4a64dd15383b97b3c245f2b1c0170b9666077c908e
+    size: 777641
   measurement_validity/rf_related_thorax width.joblib:
-    sha256: b547c2de6b55eabd51aa8651e7ca15a0825c996cb9a0ed7a309da81560c01402
-    size: 554953
+    sha256: d46784465309cb6171dd2b74919ee7906e648bac9456bdc21dfd23f464bc7962
+    size: 1236217
   measurement_validity/rf_related_total length.joblib:
-    sha256: 01e9bdd9120a4b37be6a1abaec4447400e223c5e71859cbaebffbf8dc7e87aa5
-    size: 2375961
+    sha256: d3531e8588184b0025a1e42ef3464eeb6adb0682ac91c30ce91cb00d775d873e
+    size: 2531945
   pose/ensemble.json:
     sha256: d29e089998334b348f37b5c088fc2b2f716064908a85933174cbe9f6c1098fec
     size: 1293
@@ -122,6 +122,3 @@ files:
   pose/yolo_pooled__pooled__kfold5_grouped_seed42_pooled__fold4__pooled_yolo-tuned__583de0c4/model_card.json:
     sha256: 29c2c00a9a760c777205cb90b97571aa005bf43668404ac73e0ef24a2fad9ac5
     size: 1577
-  scale_bar/best.pt:
-    sha256: 07b2a79b8d9dfc324edd669595d2616415ca8961f389ae44a8fff08735ec3fa1
-    size: 22605802

@@ -1755,7 +1755,7 @@ def annotate_image(img, row, ctx, sx=1.0, sy=1.0):
         ty = y2 + 2 * lw if below else y1 - fs - 2 * lw
         _outlined_text(draw, (x1, ty), text, fs, fill=color, bounds=(W, H))
 
-    # ---- scale bar: bar box + text (OCR) box ---------------------------------
+    # ---- scale bar: bar found + area read by OCR -----------------------------
     if method not in ("ruler", "none"):
         cell = _get(row, cols, "scale_bar_box")
         boxes = _parse_boxes(cell, Wc, Hc)

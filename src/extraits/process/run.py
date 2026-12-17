@@ -74,7 +74,7 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
     out.add_argument("--output", "-o", type=str, default=None,
                      help="Output CSV (default: extraits_results.csv in the current folder).")
     out.add_argument("--models-dir", type=str, default=None,
-                     help="Models folder holding pose/, scale_bar/ and measurement_validity/ "
+                     help="Models folder holding pose/ and measurement_validity/ "
                           "(default: env EXTRAITS_MODELS, else <workspace>/models).")
     out.add_argument("--pose-models", type=str, default=None,
                      help="Another pose ensemble: a folder (every *.pt under it) or a single "
@@ -139,11 +139,6 @@ def run(args: argparse.Namespace) -> int:
             f"No pose model (*.pt) under {config.POSE_MODELS_DIR}.\n"
             f"Download the official models with `extraits download-models`, or point "
             f"--models-dir / --pose-models at your own.")
-    if config.USE_SCALE_BAR and not config.SCALE_BAR_MODEL_PATH.is_file():
-        raise SystemExit(
-            f"Scale-bar detector not found: {config.SCALE_BAR_MODEL_PATH}.\n"
-            f"Download it with `extraits download-models`, or run with --scale ruler "
-            f"(ruler only) or --scale none.")
 
     # ---- the image source (list of items + a per-item loader) ---------------
     items, load_fn = build_source(
@@ -158,8 +153,6 @@ def run(args: argparse.Namespace) -> int:
 
     # ---- size the run to the machine (GPU(s), CPUs, free memory) ------------
     model_files = list(pose_models)
-    if config.USE_SCALE_BAR:
-        model_files.append(config.SCALE_BAR_MODEL_PATH)
     plan = plan_resources(model_files, workers=args.workers, threads=args.torch_threads,
                           buffer=args.buffer, source=args.source)
     set_plan(plan)

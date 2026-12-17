@@ -30,7 +30,7 @@ base model was (100, with early stopping; `--epochs` changes it).
 
 The fine-tuned models form a new ensemble in `DIR/pose/`, with a `model_card.json` per
 model (base model, number of images, annotation files) and an `ensemble.json`. The
-scale-bar detector and the measurement-validity classifiers are copied next to it
+measurement-validity classifiers are copied next to it
 (`--pose-only` to skip), so `DIR` is a complete models folder for
 `extraits process --models-dir DIR`.
 

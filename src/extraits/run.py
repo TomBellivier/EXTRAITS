@@ -43,6 +43,7 @@ CHOICES = {
     ("pose_training", "optimisation", "search"): {"tune_once", "nested"},
     ("process", "scale"): {"auto", "scale_bar", "ruler", "none"},
     ("process", "source"): {"folder", "hf"},
+    ("validity", "keypoints"): {"predicted", "annotated"},
 }
 
 
@@ -214,15 +215,12 @@ class Chain:
     def validity(self) -> None:
         v = self.cfg["validity"]
         self.run.run(self.cmd("train", "validity", "--min-per-class", int(v["min_per_class"]),
-                              "--n-folds", int(v["n_folds"])))
+                              "--n-folds", int(v["n_folds"]),
+                              "--keypoints", v.get("keypoints", "predicted")))
 
     # --- measuring -----------------------------------------------------------
     def process(self) -> None:
         p = self.cfg["process"]
-        scale_bar = ws.models_dir(None, self.workspace) / ws.SCALE_BAR_SUBPATH
-        if p["scale"] in ("auto", "scale_bar") and not scale_bar.is_file() and not self.run.dry_run:
-            raise StepFailed(f"Scale-bar detector missing: {scale_bar}. Run `extraits "
-                             "download-models`, or set process.scale: ruler (or none).")
         args = self.cmd("process", "--source", p["source"])
         if p["source"] == "folder":
             args += ["--input", self.path(p["input"])]

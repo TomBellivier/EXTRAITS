@@ -22,6 +22,12 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
                         f"measurable) has at least this many images (default: {MIN_MINORITY}).")
     p.add_argument("--n-folds", type=int, default=N_FOLDS,
                    help=f"Stratified folds of the out-of-fold evaluation (default: {N_FOLDS}).")
+    p.add_argument("--keypoints", choices=("predicted", "annotated"), default="predicted",
+                   help="Keypoints the classifiers learn from. 'predicted' (default): the "
+                        "out-of-fold predictions of the pose ensemble (each labelled image "
+                        "predicted by the member that did not see it; needs the training runs "
+                        "under <workspace>/runs), i.e. what `extraits process` feeds them. "
+                        "'annotated': the annotated keypoints.")
 
 
 def run(args: argparse.Namespace) -> int:
@@ -31,5 +37,12 @@ def run(args: argparse.Namespace) -> int:
     out_dir = args.results_dir or workspace.results_dir(ws) / "meas_classifier" / "training"
     from extraits.validity.train import run_training
 
-    run_training(annotation_data, models_dir, out_dir, int(args.min_per_class), int(args.n_folds))
+    predicted = None
+    if args.keypoints == "predicted":
+        from extraits.validity.oof import oof_keypoints
+
+        predicted = oof_keypoints(workspace.models_dir(args.models_dir, ws),
+                                  workspace.workspace_dir(ws))
+    run_training(annotation_data, models_dir, out_dir, int(args.min_per_class), int(args.n_folds),
+                 predicted_keypoints=predicted)
     return 0

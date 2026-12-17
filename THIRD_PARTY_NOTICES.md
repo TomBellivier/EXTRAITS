@@ -8,7 +8,7 @@ is developed with.
 
 | Project | Licence | Use |
 |---|---|---|
-| [Ultralytics YOLO](https://github.com/ultralytics/ultralytics) | AGPL-3.0 | pose estimation, scale-bar detection |
+| [Ultralytics YOLO](https://github.com/ultralytics/ultralytics) | AGPL-3.0 | pose estimation |
 | [PyTorch](https://github.com/pytorch/pytorch) | BSD-3-Clause style (with bundled components under Apache-2.0 and others) | deep learning |
 | [EasyOCR](https://github.com/JaidedAI/EasyOCR) | Apache-2.0 | reading the scale-bar value |
 | [OpenCV (opencv-python)](https://github.com/opencv/opencv-python) | Apache-2.0 | image processing |

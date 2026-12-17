@@ -164,8 +164,8 @@ def test_produce_writes_a_new_ensemble(fake_ultralytics, config_factory, project
                                        tmp_path) -> None:
     names = list(load_schema("insect42_v1", project.configs).names)
     images_dir = _finetune_images(tmp_path, names)
-    (retained.parent / "scale_bar").mkdir()
-    (retained.parent / "scale_bar" / "best.pt").write_bytes(b"scale bar")
+    (retained.parent / "measurement_validity").mkdir()
+    (retained.parent / "measurement_validity" / "metrics.csv").write_bytes(b"measure\n")
     base_before = {p: p.read_bytes() for p in retained.rglob("*") if p.is_file()}
     output = tmp_path / "my_models"
 
@@ -181,7 +181,7 @@ def test_produce_writes_a_new_ensemble(fake_ultralytics, config_factory, project
     assert {c["finetune"]["base_member"] for c in cards} == {"run_fold0", "run_fold1"}
     assert all(c["finetune"]["n_images"] == N_IMAGES for c in cards)
     assert all(list(p.parent.glob("*.pt")) for p in out_pose.glob("*/model_card.json"))
-    assert (output / "scale_bar" / "best.pt").read_bytes() == b"scale bar"
+    assert (output / "measurement_validity" / "metrics.csv").read_bytes() == b"measure\n"
     trains = [c for c in fake_ultralytics.calls if c["kind"] == "train"]
     assert len(trains) == 2 and all(c["epochs"] == 1 for c in trains)
     # The base models are untouched.

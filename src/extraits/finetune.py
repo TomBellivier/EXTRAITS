@@ -2,7 +2,7 @@
 
     extraits finetune --images <dir> --annotations <export.json|table.csv ...> --output <dir>
         fine-tune every model of the base ensemble on ALL your images and write the new
-        ensemble to <dir>/pose/ (plus copies of scale_bar/ and measurement_validity/),
+        ensemble to <dir>/pose/ (plus a copy of measurement_validity/),
         then measure with: extraits process -i <images> --models-dir <dir>
     extraits finetune --evaluate --images <dir> --annotations ...
         estimate the gain first: k-fold before/after comparison of one base model,
@@ -53,7 +53,7 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--overwrite", action="store_true",
                    help="Replace <output>/pose/ when it is not empty.")
     p.add_argument("--pose-only", action="store_true",
-                   help="Do not copy scale_bar/ and measurement_validity/ to the output.")
+                   help="Do not copy measurement_validity/ to the output.")
     p.add_argument("--models-dir", default=None,
                    help="Models folder of the workspace (default: $EXTRAITS_MODELS, else "
                         "<workspace>/models).")

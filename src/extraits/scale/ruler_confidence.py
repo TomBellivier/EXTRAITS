@@ -90,6 +90,23 @@ def _noise_floor(mag):
     return np.interp(grid, centres, med) + 1e-12
 
 
+# Thin ticks on a light background are close to a train of pulses, whose spectrum has
+# harmonics almost as strong as the fundamental; whitening (the 1/f floor) favours the
+# higher one. On the Luomus beetle rulers the 2nd harmonic won, giving half the scale.
+# When the bin at half the frequency carries at least this share of the peak, it is
+# the fundamental: a sine-like pattern has no energy there.
+SUBHARMONIC_RATIO = 0.5
+
+
+def _fundamental(search, k):
+    """Bin of the fundamental: `k`, or the half-frequency bin if it is strong enough."""
+    half = int(round(k / 2))
+    if half < 2:
+        return k
+    j = half - 1 + int(np.argmax(search[half - 1:half + 2]))
+    return j if search[j] >= SUBHARMONIC_RATIO * search[k] else k
+
+
 @dataclass
 class RowSpectrum:
     """Analysis of one row. The first 3 fields replace the old tuple."""
@@ -133,6 +150,7 @@ def row_spectrum(row, min_period_ratio, max_period_ratio, prominence,
         return None
 
     k = int(peaks[np.argmax(search[peaks])])
+    k = _fundamental(search, k)
     f0 = float(freqs[k])
     if f0 <= 0:
         return None

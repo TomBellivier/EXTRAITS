@@ -29,7 +29,6 @@ from __future__ import annotations
 
 import threading
 
-from . import config
 from .hardware import next_device
 from .pipeline import Models, process_image
 
@@ -42,14 +41,12 @@ def _get_models() -> Models:
     if getattr(_local, "models", None) is None:
         # Imported here so a thread only loads models when it actually runs.
         from .pose_inference import load_pose_models
-        from .scale import load_scale_bar_model
 
         tid = threading.get_ident()
         device = next_device()
         print(f"[worker {tid}] loading models for this thread on {device}...")
         pose = load_pose_models()
-        scale_bar = load_scale_bar_model() if config.USE_SCALE_BAR else None
-        _local.models = Models(pose_models=pose, scale_bar_model=scale_bar, device=device)
+        _local.models = Models(pose_models=pose, device=device)
     return _local.models
 
 

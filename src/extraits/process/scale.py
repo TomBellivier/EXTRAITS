@@ -5,12 +5,13 @@ scale.py
 Decide the image scale (pixels per millimetre) and its confidence.
 
 Strategy:
-    1. Try the scale-bar detector. If it yields a px/mm value, use it.
+    1. Look for a scale bar (row and column analysis, label read by OCR). If it
+       yields a px/mm value, use it.
     2. Otherwise fall back to the ruler detector.
     3. If neither works, the scale is unknown (confidence 0, no mm conversion).
 
 The scale confidence is computed by the dedicated functions in confidence.py:
-    - scale bar -> product of the two box scores and the OCR reliability,
+    - scale bar -> product of the bar quality and the OCR reliability,
     - ruler     -> magnitude separation of the Fourier groups.
 """
 
@@ -20,7 +21,6 @@ from dataclasses import dataclass
 
 import cv2
 import numpy as np
-from ultralytics import YOLO
 
 from extraits.scale.ruler import detect_ruler_from_rgb
 from extraits.scale.scale_bar import detect_scale_bar
@@ -40,25 +40,14 @@ class ScaleResult:
     info: str                    # human-readable log line
     # Method-specific geometry, populated when that method actually ran
     # (regardless of which one "won"), for a visual/QC record of the read:
-    bar_box: tuple[int, int, int, int] | None = None    # scale-bar box (x1,y1,x2,y2)
-    text_box: tuple[int, int, int, int] | None = None   # scale-bar text box (x1,y1,x2,y2)
+    bar_box: tuple[int, int, int, int] | None = None    # scale bar found (x1,y1,x2,y2)
+    text_box: tuple[int, int, int, int] | None = None   # area read for its label (x1,y1,x2,y2)
     ocr_text: str | None = None                          # scale-bar raw OCR read
     ruler_line: float | None = None                      # ruler: row/col index of the read
     ruler_orientation: str | None = None                 # ruler: "horizontal" | "vertical"
 
 
-def load_scale_bar_model(model_path=None) -> YOLO:
-    """Load the YOLO scale-bar detector (loaded once, reused for all images)."""
-    path = str(model_path or config.SCALE_BAR_MODEL_PATH)
-    print(f"[scale] loading scale-bar model: {path}")
-    model = YOLO(path)
-    # Print the class map so the SCALE_BAR_*_CLASS_ID values can be verified.
-    print(f"[scale] scale-bar model classes: {getattr(model, 'names', 'unknown')}")
-    return model
-
-
-def detect_scale(img_bgr: np.ndarray, scale_bar_model: YOLO | None,
-                 device: str | None = None) -> ScaleResult:
+def detect_scale(img_bgr: np.ndarray) -> ScaleResult:
     """Resolve the scale for a single in-memory image (BGR array).
 
     Taking the decoded array (instead of a path) lets the exact same code run
@@ -72,20 +61,10 @@ def detect_scale(img_bgr: np.ndarray, scale_bar_model: YOLO | None,
     det = None
 
     # ---- 1. scale bar --------------------------------------------------------
-    if config.USE_SCALE_BAR and scale_bar_model is not None and img_bgr is not None:
-        det = detect_scale_bar(
-            scale_bar_model=scale_bar_model,
-            img_bgr=img_bgr,
-            #conf=config.SCALE_BAR_CONF_THRESHOLD,
-            padding=config.SCALE_BAR_PADDING,
-            bar_class_id=config.SCALE_BAR_BAR_CLASS_ID,
-            text_class_id=config.SCALE_BAR_TEXT_CLASS_ID,
-            missing_box_conf=config.SCALE_BAR_MISSING_BOX_CONF,
-            device=device,
-        )
+    if config.USE_SCALE_BAR and img_bgr is not None:
+        det = detect_scale_bar(img_bgr)
         scale_bar_conf = confidence.scale_bar_confidence(
-            bar_box_conf=det.bar_box_conf if det.bar_box_conf is not None else 0.0,
-            text_box_conf=det.text_box_conf if det.text_box_conf is not None else 0.0,
+            bar_quality=det.bar_quality if det.bar_quality is not None else 0.0,
             ocr_reliability=det.ocr_reliability if det.ocr_reliability is not None else 0.0,
         )
         if det.px_per_mm is not None and scale_bar_conf > config.SCALE_BAR_CONF_THRESHOLD:

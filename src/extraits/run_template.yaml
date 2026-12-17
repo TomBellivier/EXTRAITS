@@ -48,6 +48,7 @@ validity:
   train: true                       # (re)train them on the measurement statuses of the table
   min_per_class: 20                 # a measurement gets a classifier with at least this many images in each class
   n_folds: 5                        # folds of the out-of-fold evaluation
+  keypoints: predicted              # predicted (out-of-fold predictions of the pose ensemble) | annotated
 
 # --- 4. Measure new images (extraits process) ---------------------------------------------
 process:

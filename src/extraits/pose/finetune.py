@@ -11,8 +11,8 @@ Two modes:
             images (a val share only picks the checkpoint) for the number of epochs it
             was trained with; the members form a new ensemble written to
             <output>/pose/ with their model cards and ensemble.json, usable with
-            `extraits process --models-dir <output>` (scale_bar/ and
-            measurement_validity/ are copied next to it). The base models and the
+            `extraits process --models-dir <output>` (measurement_validity/ is
+            copied next to it). The base models and the
             models of the workspace are never written.
   evaluate  (`cmd_finetune_evaluate`) the images are split into `n_folds` folds; per
             fold, ONE base member is evaluated as it is ("before"), then fine-tuned on
@@ -607,7 +607,7 @@ def cmd_finetune_produce(cfg: DictConfig) -> Path:
     """Fine-tune every chosen base member on ALL the new images; export the new ensemble.
 
     Returns <output>/pose/. Side effects: data/pose/finetune/<name>/,
-    runs/finetune/<name>/, <output>/ (pose/ + copies of scale_bar/, measurement_validity/).
+    runs/finetune/<name>/, <output>/ (pose/ + a copy of measurement_validity/).
     """
     from extraits.pose.pipeline import cmd_fit_full
     from extraits.pose.retain import ENSEMBLE_NAME, clear_retained, write_ensemble_card
@@ -673,7 +673,7 @@ def cmd_finetune_produce(cfg: DictConfig) -> Path:
                                 "n_images": int(len(data.table)), "orders": orders,
                                 "runs": trained})
     if bool(cfg.finetune.get("copy_other_models", True)):
-        for sub in ("scale_bar", "measurement_validity"):
+        for sub in ("measurement_validity",):
             source, target = base_dir.parent / sub, output / sub
             if source.is_dir() and not target.exists():
                 shutil.copytree(source, target)

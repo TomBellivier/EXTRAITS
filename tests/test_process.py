@@ -51,7 +51,6 @@ def test_use_models_dir_repoints_every_model(tmp_path):
     try:
         config.use_models_dir(tmp_path)
         assert config.POSE_MODELS_DIR == tmp_path.resolve() / "pose"
-        assert config.SCALE_BAR_MODEL_PATH == tmp_path.resolve() / "scale_bar" / "best.pt"
         assert config.MEASUREMENT_CLASSIFIER_METRICS_CSV.parent == config.MEASUREMENT_CLASSIFIER_DIR
     finally:
         config.use_models_dir(old)

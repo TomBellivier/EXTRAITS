@@ -35,7 +35,6 @@ from .scale import ScaleResult, detect_scale
 class Models:
     """The models a worker needs. Built once per thread (see worker.py)."""
     pose_models: list[YOLO]              # the ensemble of <models>/pose/
-    scale_bar_model: YOLO | None
     device: str | None = None            # where this worker runs them (hardware.py)
 
 
@@ -83,7 +82,7 @@ def process_image(img_bgr: np.ndarray, image_name: str,
     # ---- 1. scale (independent of the pose) ---------------------------------
     t0 = time.perf_counter()
     if config.USE_SCALE_BAR or config.USE_RULER_FALLBACK:
-        scale = detect_scale(img_bgr, models.scale_bar_model, models.device)
+        scale = detect_scale(img_bgr)
     else:
         # Scale extraction switched off: no detector runs, the confidences are NaN
         # ("not computed", not "failed"), so they flag nothing for review.

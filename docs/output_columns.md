@@ -43,9 +43,9 @@ annotated examples) or with `--no-measurement-classifier`.
 | `scale_px_per_mm` | pixels per millimetre |
 | `scale_method` | `scale_bar`, `ruler` or `none` |
 | `scale_confidence` | confidence of the method used |
-| `scale_bar_confidence` | bar box score × text box score × OCR reliability |
-| `scale_bar_box` | scale-bar box, `x1,y1,x2,y2` |
-| `scale_text_box` | scale-bar text box, `x1,y1,x2,y2` |
+| `scale_bar_confidence` | bar quality (contrast, uniformity, straightness) × OCR reliability |
+| `scale_bar_box` | scale bar found, `x1,y1,x2,y2` |
+| `scale_text_box` | area read for the scale-bar label, `x1,y1,x2,y2` |
 | `scale_ocr_text` | raw text read by EasyOCR |
 | `ruler_confidence` | separation of the main graduation frequency from the others |
 | `ruler_line` | row (or column) of the image where the ruler was read |
